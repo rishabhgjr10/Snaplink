@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogFocus } from './Modal';
 import QRCodeStyling from 'qr-code-styling';
 import { C, primaryBtn, inputStyle } from '../constants/theme';
 import { encodeQRData } from '../utils/qrDataEncoding';
@@ -39,12 +40,12 @@ const DATA_TYPES = [
 ];
 
 const PRESETS = [
-  { name: 'Baunafier',   dotType: 'rounded',        cornerSq: 'extra-rounded', cornerDot: 'dot',    dark: '#07060f', light: '#6C63FF' },
+  { name: 'Baunafier',   dotType: 'rounded',        cornerSq: 'extra-rounded', cornerDot: 'dot',    dark: '#09090B', light: '#FAFAFA' },
   { name: 'Midnight',    dotType: 'classy-rounded', cornerSq: 'extra-rounded', cornerDot: 'dot',    dark: '#ffffff', light: '#0a0a0a' },
   { name: 'Forest',      dotType: 'extra-rounded',  cornerSq: 'extra-rounded', cornerDot: 'square', dark: '#1a3a2a', light: '#c8f5d0' },
   { name: 'Monochrome',  dotType: 'square',         cornerSq: 'square',        cornerDot: 'square', dark: '#000000', light: '#ffffff' },
   { name: 'Dots',        dotType: 'dots',           cornerSq: 'dot',           cornerDot: 'dot',    dark: '#222222', light: '#f5f5f5' },
-  { name: 'Classy Dark', dotType: 'classy',         cornerSq: 'square',        cornerDot: 'square', dark: '#8b5cf6', light: '#0d0d0d' },
+  { name: 'Classy Dark', dotType: 'classy',         cornerSq: 'square',        cornerDot: 'square', dark: '#34D399', light: '#0d0d0d' },
   { name: 'Crimson',     dotType: 'classy-rounded', cornerSq: 'extra-rounded', cornerDot: 'dot',    dark: '#c41e3a', light: '#fff5f5' },
   { name: 'Ocean',       dotType: 'extra-rounded',  cornerSq: 'extra-rounded', cornerDot: 'dot',    dark: '#0a4a6e', light: '#e8f6ff' },
   { name: 'Sunset',      dotType: 'rounded',        cornerSq: 'extra-rounded', cornerDot: 'dot',    dark: '#c2410c', light: '#fff7ed' },
@@ -55,10 +56,10 @@ const STORAGE_KEY = 'qr-config-v1';
 const DEFAULTS = {
   dataType: 'url', dataValues: { url: '' },
   dotType: 'rounded', cornerSq: 'extra-rounded', cornerDot: 'dot',
-  dark: '#07060f', light: '#6C63FF', ecLevel: 'M',
+  dark: '#09090B', light: '#FAFAFA', ecLevel: 'M',
   logoDataUrl: null,
   dotFill: 'solid', gradientType: 'linear', gradientAngle: 45,
-  gradientColor1: '#07060f', gradientColor2: '#6C63FF',
+  gradientColor1: '#09090B', gradientColor2: '#10B981',
   frameTop: '', frameBottom: '',
   frameTextColor: '#0a0a0a', frameBgColor: '#ffffff',
   frameBorderColor: '#cccccc', frameBorderWidth: 0,
@@ -119,7 +120,7 @@ function FieldInput({ label, ...props }) {
       <input
         {...props}
         style={{ ...inputStyle, marginBottom: 8, fontSize: 13, ...(props.style || {}) }}
-        onFocus={e => { e.target.style.borderColor = C.accent; e.target.style.boxShadow = '0 0 0 3px rgba(108,99,255,0.12)'; }}
+        onFocus={e => { e.target.style.borderColor = C.accent; e.target.style.boxShadow = '0 0 0 3px rgba(16,185,129,0.12)'; }}
         onBlur={e => { e.target.style.borderColor = C.border2; e.target.style.boxShadow = 'none'; }}
       />
     </label>
@@ -139,7 +140,7 @@ function DataForm({ type, values, onChange }) {
         placeholder="Any text…"
         rows={3}
         style={{ ...inputStyle, resize: 'vertical', fontSize: 13, marginBottom: 8 }}
-        onFocus={e => { e.target.style.borderColor = C.accent; e.target.style.boxShadow = '0 0 0 3px rgba(108,99,255,0.12)'; }}
+        onFocus={e => { e.target.style.borderColor = C.accent; e.target.style.boxShadow = '0 0 0 3px rgba(16,185,129,0.12)'; }}
         onBlur={e => { e.target.style.borderColor = C.border2; e.target.style.boxShadow = 'none'; }}
       />
     </label>
@@ -280,17 +281,13 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
   const hasFrame = !!(frameTop || frameBottom);
   const qrData   = encodeQRData(dataType, dataValues) || initialUrl || 'https://bauna.vercel.app';
 
-  // Lock body scroll while modal is active & handle Escape key
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef, onClose);
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const handleKeyDown = e => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose]);
+    return () => { document.body.style.overflow = originalOverflow; };
+  }, []);
 
   // ── Build QR options ────────────────────────────────────────────────────
   const buildQROpts = useCallback((size) => {
@@ -463,10 +460,11 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
 
   return createPortal(
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="QR Studio"
-      className="qr-studio-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md"
+      className="qr-studio-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-black/80"
       onClick={onBackdrop}
       style={{
         position: 'fixed',
@@ -477,8 +475,6 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
         justifyContent: 'center',
         padding: '16px',
         backgroundColor: 'rgba(0,0,0,0.8)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
       }}
     >
       <style>{`
@@ -487,10 +483,10 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
           width: 100%;
           max-width: 48rem;
           max-height: 88vh;
-          background-color: #0d0e17;
+          background-color: #111113;
           border: 1px solid rgba(255, 255, 255, 0.15);
           border-radius: 1rem;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+          box-shadow: inset 0 1px 0 var(--highlight);
           display: flex;
           flex-direction: column;
           overflow: hidden;
@@ -519,7 +515,7 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
           height: 220px;
           padding: 12px;
           border-radius: 1rem;
-          background-color: #13141f;
+          background-color: #18181B;
           border: 1px solid rgba(255, 255, 255, 0.1);
           display: flex;
           align-items: center;
@@ -549,14 +545,14 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
 
       {/* ── Modal Card ── */}
       <div
-        className="qr-studio-card relative w-full max-w-3xl max-h-[88vh] bg-[#0d0e17] border border-white/15 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="qr-studio-card relative w-full max-w-3xl max-h-[88vh] bg-[#111113] border border-white/15 rounded-2xl flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}
         style={{
           position: 'relative',
           width: '100%',
           maxWidth: '48rem',
           maxHeight: '88vh',
-          backgroundColor: '#0d0e17',
+          backgroundColor: '#111113',
           border: '1px solid rgba(255, 255, 255, 0.15)',
           borderRadius: '1rem',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
@@ -578,7 +574,7 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 18, color: '#6C63FF', lineHeight: 1 }}>▦</span>
+            <span style={{ fontSize: 18, color: '#10B981', lineHeight: 1 }}>▦</span>
             <h3 style={{ fontFamily: C.display, fontWeight: 700, fontSize: 18, color: C.text, letterSpacing: '-0.01em', margin: 0 }}>
               QR Studio — /{displayAlias}
             </h3>
@@ -643,14 +639,14 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
           >
             {/* Fixed-size Square Preview Frame */}
             <div
-              className="qr-preview-frame w-[220px] h-[220px] sm:w-[240px] sm:h-[240px] p-3 rounded-2xl bg-[#13141f] border border-white/10 flex items-center justify-center overflow-hidden shrink-0 shadow-inner [&_canvas]:!w-full [&_canvas]:!h-full [&_svg]:!w-full [&_svg]:!h-full object-contain"
+              className="qr-preview-frame w-[220px] h-[220px] sm:w-[240px] sm:h-[240px] p-3 rounded-2xl bg-[#18181B] border border-white/10 flex items-center justify-center overflow-hidden shrink-0 [&_canvas]:!w-full [&_canvas]:!h-full [&_svg]:!w-full [&_svg]:!h-full object-contain"
               style={{
                 width: '240px',
                 height: '240px',
                 maxWidth: '100%',
                 padding: '12px',
                 borderRadius: '16px',
-                backgroundColor: '#13141f',
+                backgroundColor: '#18181B',
                 border: '1px solid rgba(255, 255, 255, 0.1)',
                 display: 'flex',
                 alignItems: 'center',
@@ -771,7 +767,7 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
                   onClick={() => download(ext.toLowerCase())}
                   aria-label={`Download ${ext}`}
                   style={{ ...primaryBtn, padding: '7px 0', fontSize: 11, justifyContent: 'center' }}
-                  onMouseEnter={e => { e.currentTarget.style.opacity = '.88'; e.currentTarget.style.boxShadow = '0 0 16px rgba(108,99,255,0.35)'; }}
+                  onMouseEnter={e => { e.currentTarget.style.opacity = '.88'; e.currentTarget.style.boxShadow = 'none'; }}
                   onMouseLeave={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.boxShadow = 'none'; }}
                 >
                   ↓ {ext}
@@ -1059,7 +1055,7 @@ export function QRCodeModal({ url: initialUrl, onClose, notice }) {
                     onMouseEnter={e => { e.currentTarget.style.borderColor = C.accent; }}
                     onMouseLeave={e => { e.currentTarget.style.borderColor = C.border2; }}
                   >
-                    <span style={{ display: 'block', width: 20, background: `linear-gradient(135deg, ${p.dark} 50%, ${p.light} 50%)`, flexShrink: 0 }} />
+                    <span style={{ width: 20, background: p.light, borderLeft: `10px solid ${p.dark}`, flexShrink: 0 }} />
                     <span style={{ padding: '5px 9px', fontFamily: C.mono, fontSize: 10, color: C.text }}>{p.name}</span>
                   </button>
                 ))}

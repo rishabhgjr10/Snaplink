@@ -1,49 +1,35 @@
+
 import { Link } from 'react-router-dom';
-import { C } from '../../constants/theme';
+import { Ic } from '../../constants/icons';
 import { Logo } from '../Logo';
 
 export const TABS = [
-  { id: 'links', icon: '✦', label: 'Short Links' },
-  { id: 'analytics', icon: '◉', label: 'Analytics' },
-  { id: 'qr', icon: '▦', label: 'QR Tools' },
-  { id: 'settings', icon: '◈', label: 'Settings' },
+  { id: 'overview', icon: '⌂', label: 'Overview' },
+  { id: 'links', icon: Ic.link, label: 'Links' },
+  { id: 'analytics', icon: Ic.chart, label: 'Analytics' },
+  { id: 'qr', icon: Ic.qr, label: 'QR codes' },
+  { id: 'settings', icon: '⚙', label: 'Settings' },
 ];
 
-/** Fixed on desktop; an off-canvas drawer below 768px (see .dash-sidebar in global.css). */
-export function Sidebar({ activeTab, onSelect, open, onClose, user, onLogout }) {
+export function Sidebar({ activeTab, onSelect, open, onClose, onCreate, user, onLogout }) {
   return (
     <>
-      <div className={`dash-scrim${open ? ' open' : ''}`} onClick={onClose} aria-hidden="true" />
-      <aside className={`dash-sidebar${open ? ' open' : ''}`} aria-label="Dashboard navigation">
-        <div aria-hidden="true" style={{ position: 'absolute', right: 0, top: '20%', bottom: '20%', width: 1, background: 'linear-gradient(180deg, transparent, rgba(108,99,255,0.35), transparent)' }} />
-
-        <Link to="/dashboard" style={{ textDecoration: 'none' }} onClick={onClose}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '20px 24px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-            <Logo size="sm" />
-            <span style={{
-              fontFamily: C.mono, fontSize: 11, color: 'rgba(192, 132, 252, 0.9)', background: 'rgba(168, 85, 247, 0.1)',
-              border: '1px solid rgba(168, 85, 247, 0.22)', padding: '2px 8px', borderRadius: 9999, width: 'fit-content',
-            }}>by bauna.xyz</span>
-          </div>
-        </Link>
-
-        <nav style={{ flex: 1, paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {TABS.map(t => (
-            <button key={t.id} className={`nv${activeTab === t.id ? ' active' : ''}`}
-              aria-current={activeTab === t.id ? 'page' : undefined}
-              onClick={() => { onSelect(t.id); onClose(); }}>
-              <span aria-hidden="true" style={{ fontSize: 15 }}>{t.icon}</span>
-              <span>{t.label}</span>
-              {activeTab === t.id && <span className="nv-dot" />}
+      <div className={'dash-scrim' + (open ? ' open' : '')} onClick={onClose} aria-hidden="true" />
+      <aside className={'dash-sidebar' + (open ? ' open' : '')} aria-label="Dashboard navigation">
+        <Link to="/" className="dash-brand" aria-label="SnapLink home"><Logo size="sm" /></Link>
+        <button className="btn-p sidebar-new" aria-label="New link" onClick={() => { onClose(); onCreate(); }}><span aria-hidden="true">+</span><span className="sidebar-label">New link</span></button>
+        <nav aria-label="Dashboard sections">
+          {TABS.map(tab => (
+            <button key={tab.id} className={'nv' + (activeTab === tab.id ? ' active' : '')} aria-label={tab.label}
+              title={tab.label} aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => { onSelect(tab.id); onClose(); }}>
+              <span aria-hidden="true">{tab.icon}</span><span className="sidebar-label">{tab.label}</span>
             </button>
           ))}
         </nav>
-
-        <div style={{ padding: '16px 20px 24px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          <div title={user?.email} style={{ fontFamily: C.mono, fontSize: 11, color: C.muted, marginBottom: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {user?.email}
-          </div>
-          <button className="btn-g btn-sm" style={{ width: '100%', justifyContent: 'center' }} onClick={onLogout}>Logout</button>
+        <div className="sidebar-footer">
+          <span className="avatar" aria-hidden="true">{(user.displayName || user.email || 'S')[0].toUpperCase()}</span>
+          <div><strong className="truncate">{user.displayName || 'Your account'}</strong><span className="mono truncate">{user.email}</span></div>
+          <button className="bico" aria-label="Log out" title="Log out" onClick={onLogout}>↪</button>
         </div>
       </aside>
     </>

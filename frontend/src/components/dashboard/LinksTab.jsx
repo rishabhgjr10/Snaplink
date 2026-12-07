@@ -4,7 +4,7 @@ import { deleteExpiredLinks } from '../../services/api';
 import { useNow } from '../../lib/lifetime';
 import { LinkRow } from '../LinkRow';
 import { ConfirmDialog } from '../Modal';
-import { StatCard } from './StatCard';
+import { Ic } from '../../constants/icons';
 
 const muted = { padding: '40px 16px', textAlign: 'center', color: C.muted, fontFamily: C.mono, fontSize: 13 };
 
@@ -15,14 +15,7 @@ const FILTERS = [
   { id: 'expired', label: 'Expired' },
 ];
 
-const EMPTY = {
-  all: 'No links yet.',
-  active: 'No active links.',
-  scheduled: 'No scheduled links. Set a start time under "Advanced" when creating a link.',
-  expired: 'No expired links.',
-};
-
-export function LinksTab({ links, toast, onCreate }) {
+export function LinksTab({ links, toast, onCreate, onChanged = links.reload }) {
   const { items, totalItems, summary, query, setQuery, status, setStatus, sort, setSort,
     loading, loadingMore, error, hasMore, reload, loadMore } = links;
   const now = useNow(15000); // one shared ticker keeps every countdown current
@@ -35,7 +28,7 @@ export function LinksTab({ links, toast, onCreate }) {
       const n = await deleteExpiredLinks();
       toast(`Deleted ${n} expired link${n === 1 ? '' : 's'}.`, 'success');
       setConfirmBulk(false);
-      reload();
+      onChanged();
     } catch (err) {
       toast(err.message || 'Could not delete expired links.', 'error');
     } finally {
@@ -45,7 +38,7 @@ export function LinksTab({ links, toast, onCreate }) {
 
   let body;
   if (loading) {
-    body = <div style={muted}>Loading…</div>;
+    body = <div className="dash-panel-body" aria-label="Loading links">{[1,2,3].map(row => <div className="skeleton" style={{ marginBottom: 8 }} key={row} />)}</div>;
   } else if (error && items.length === 0) {
     body = (
       <div role="alert" style={{ ...muted, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', color: C.error }}>
@@ -54,20 +47,22 @@ export function LinksTab({ links, toast, onCreate }) {
       </div>
     );
   } else if (items.length === 0) {
+    const filtered = Boolean(query || status !== 'all');
     body = (
-      <div style={muted}>
-        {query ? 'No links match your search.' : EMPTY[status]}
-        {!query && status === 'all' && (
-          <button className="btn-p btn-sm" style={{ marginLeft: 8 }} onClick={onCreate}>+ New link</button>
-        )}
+      <div className="empty-state">
+        <span className="feature-icon" aria-hidden="true">{Ic.link}</span>
+        <h3>{filtered ? 'No matching links' : 'No links yet'}</h3>
+        <p>{filtered ? 'Try a different search or status.' : 'Shorten a URL to start building your list.'}</p>
+        {filtered ? <button className="btn-g" onClick={() => { setQuery(''); setStatus('all'); }}>Clear filters</button>
+          : <button className="btn-p" onClick={onCreate}>Create a link</button>}
       </div>
     );
   } else {
-    body = items.map(entry => <LinkRow key={entry.code} entry={entry} now={now} onRefresh={reload} toast={toast} />);
+    body = items.map(entry => <LinkRow key={entry.code} entry={entry} now={now} onRefresh={onChanged} toast={toast} />);
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, animation: 'fadeUp .3s both' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {confirmBulk && (
         <ConfirmDialog
           title="Delete all expired links?"
@@ -76,18 +71,13 @@ export function LinksTab({ links, toast, onCreate }) {
           onConfirm={handleDeleteExpired} onCancel={() => setConfirmBulk(false)} />
       )}
 
-      <div className="stat-grid">
-        <StatCard label="Total links" value={summary?.totalLinks} icon="✦" variant="p" />
-        <StatCard label="Total clicks" value={summary?.totalClicks} icon="◉" variant="pk" />
-        <StatCard label="Active" value={summary?.activeLinks} icon="●" variant="lm" />
-        <StatCard label="Expired" value={summary?.expiredLinks} icon="⌛" variant="am" />
-      </div>
+      <div className="dash-heading"><h2>Links</h2><button className="btn-p" onClick={onCreate}>+ New link</button></div>
 
-      <div className="gcard" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="gcard" style={{ padding: 0 }}>
         <div className="toolbar">
           <label htmlFor="link-search" className="sr-only">Search links</label>
           <input id="link-search" className="inp" type="search" value={query} onChange={e => setQuery(e.target.value)}
-            placeholder="Search alias or destination…" />
+            placeholder="Search slug or destination" />
           <div role="tablist" aria-label="Filter links by status" className="seg">
             {FILTERS.map(f => (
               <button key={f.id} role="tab" aria-selected={status === f.id}
@@ -116,7 +106,7 @@ export function LinksTab({ links, toast, onCreate }) {
         )}
 
         <div className="lrow lrow-head" aria-hidden="true">
-          <span>Alias</span><span>Destination</span><span>Status</span><span>Clicks</span><span style={{ textAlign: 'right' }}>Actions</span>
+          <span>Short link</span><span>Destination</span><span>Status</span><span style={{ textAlign: 'right' }}>Clicks</span><span>Created</span><span style={{ textAlign: 'right' }}>Actions</span>
         </div>
         {body}
         {!loading && error && items.length > 0 && (

@@ -18,7 +18,7 @@ export function AppRoutes({ toast }) {
   return (
     <Suspense fallback={null}>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<LandingPage toast={toast} />} />
         <Route path="/login" element={<LoginPage toast={toast} />} />
         <Route path="/signup" element={<SignupPage toast={toast} />} />
         <Route path="/dashboard" element={<PrivateRoute><DashboardPage toast={toast} /></PrivateRoute>} />

@@ -1,92 +1,70 @@
-import { useState, useEffect, useCallback } from 'react';
-import { C } from '../constants/theme';
-import { getStats } from '../services/api';
 
-function HourlyBarChart({ data }) {
+import { useState, useEffect } from 'react';
+import { getStats } from '../services/api';
+import { StatCard } from './dashboard/StatCard';
+
+export function HourlyChart({ data }) {
   const max = Math.max(...data, 1);
-  const [tip, setTip] = useState(null);
-  const total = data.reduce((a, b) => a + b, 0);
+  const points = data.map((count, hour) => [38 + hour * 24, 152 - (count / max) * 136]);
+  const line = points.map(point => point.join(',')).join(' ');
+  const total = data.reduce((sum, count) => sum + count, 0);
   return (
-    <div style={{ position: 'relative' }}>
-      {tip !== null && (
-        <div style={{ position: 'absolute', top: -28, left: `${((tip + 0.5) / 24) * 100}%`, transform: 'translateX(-50%)', background: C.solid, border: `1px solid ${C.border2}`, borderRadius: 5, padding: '2px 8px', fontFamily: C.mono, fontSize: 11, color: C.text, whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 10 }}>
-          {String(tip).padStart(2, '0')}:00 UTC · {data[tip]}
-        </div>
-      )}
-      <div role="img" aria-label={`${total} clicks today, by hour (UTC)`}
-        style={{ display: 'flex', gap: 3, height: 52, alignItems: 'flex-end', paddingTop: 4 }}>
-        {data.map((v, i) => (
-          <div key={i} onMouseEnter={() => setTip(i)} onMouseLeave={() => setTip(null)}
-            style={{
-              flex: 1, background: tip === i ? 'rgba(108,99,255,0.7)' : (v ? C.accent : 'rgba(255,255,255,0.06)'),
-              height: `${Math.max(3, (v / max) * 100)}%`, borderRadius: 2,
-              opacity: v > 0 ? 1 : 0.25, transition: 'height .3s, opacity .3s, background .1s',
-            }} />
-        ))}
-      </div>
+    <div className="hour-chart">
+      <svg viewBox="0 0 612 184" preserveAspectRatio="none" role="img" aria-label={total + ' clicks today, by hour (UTC)'}>
+        {[16, 50, 84, 118, 152].map(y => <line key={y} x1="38" x2="590" y1={y} y2={y} className="chart-grid" />)}
+        <text x="30" y="20" textAnchor="end">{max}</text><text x="30" y="156" textAnchor="end">0</text>
+        <polygon points={'38,152 ' + line + ' 590,152'} fill="var(--primary-soft)" />
+        <polyline points={line} className="chart-line" />
+        {[0, 6, 12, 18, 23].map(hour => <text key={hour} x={38 + hour * 24} y="174" textAnchor="middle">{String(hour).padStart(2, '0')}:00</text>)}
+        {points.map(([x, y], hour) => <circle key={hour} cx={x} cy={y} r="6" fill="transparent"><title>{hour}:00 UTC · {data[hour]} clicks</title></circle>)}
+      </svg>
     </div>
   );
 }
 
-const label = { fontFamily: C.mono, fontSize: 10, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.08em' };
+export function AnalyticsPanel({ code, status, chartOnly = false }) {
+  const [state, setState] = useState({ code: null, loading: true });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setState({ code, loading: true });
+    getStats(code).then(data => {
+      if (!cancelled) setState({ code, data });
+    }).catch(error => {
+      if (!cancelled) setState({ code, error: error.message || 'Could not load analytics.' });
+    });
+    return () => { cancelled = true; };
+  }, [code, attempt]);
 
-/** Click analytics for one of the caller's links. */
-export function AnalyticsPanel({ code }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(() => {
-    if (!code) return;
-    setLoading(true);
-    setError('');
-    getStats(code)
-      .then(setData)
-      .catch(err => setError(err.message || 'Could not load analytics.'))
-      .finally(() => setLoading(false));
-  }, [code]);
-
-  useEffect(() => { load(); }, [load]);
-
-  if (loading) return <div style={{ padding: '12px 0', color: C.muted, fontFamily: C.mono, fontSize: 13 }}>Loading analytics…</div>;
-  if (error) {
-    return (
-      <div role="alert" style={{ padding: '12px 0', display: 'flex', gap: 12, alignItems: 'center', fontFamily: C.mono, fontSize: 12, color: C.error }}>
-        {error}
-        <button className="btn-g btn-sm" onClick={load}>Retry</button>
-      </div>
-    );
-  }
-  if (!data) return null;
+  if (state.loading || state.code !== code) return <div className="skeleton" style={{ height: 110 }} aria-label="Loading analytics" />;
+  if (state.error) return <div className="empty-state" role="alert">{state.error}<button className="btn-g" onClick={() => setAttempt(n => n + 1)}>Retry</button></div>;
+  const { data } = state;
+  const today = data.clicksTodayByHour.reduce((sum, value) => sum + value, 0);
+  const best = Math.max(...data.clicksTodayByHour);
+  const bestHour = data.clicksTodayByHour.indexOf(best);
 
   return (
-    <div style={{ padding: '14px 0 6px' }}>
-      <div style={{ ...label, fontSize: 11, marginBottom: 16 }}>
-        Total clicks: <span style={{ color: C.text, fontWeight: 700, fontSize: 20 }}>{data.totalClicks.toLocaleString()}</span>
-      </div>
-
-      <div style={{ marginBottom: 14 }}>
-        <div style={{ ...label, marginBottom: 6 }}>Clicks today by hour (UTC)</div>
-        <HourlyBarChart data={data.clicksTodayByHour} />
-      </div>
-
-      {data.recentVisits.length > 0 && (
-        <div style={{ marginTop: 10 }}>
-          <div style={{ ...label, marginBottom: 8 }}>Recent visits</div>
-          <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {data.recentVisits.map((v, i) => (
-              <li key={i} style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontFamily: C.mono, fontSize: 11, color: C.muted, padding: '4px 0', borderBottom: `1px solid ${C.border}` }}>
-                <span style={{ color: C.text }}>{new Date(v.visitedAt).toLocaleString()}</span>
-                <span>{v.device}</span>
-                <span>{v.referrer || 'direct'}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {data.totalClicks === 0 && (
-        <div style={{ fontFamily: C.mono, fontSize: 12, color: C.muted }}>No clicks yet.</div>
+    <div style={{ display: 'grid', gap: 12 }}>
+      {!chartOnly && <div className="stat-grid">
+        <StatCard label="Total clicks" value={data.totalClicks} />
+        <StatCard label="Clicks today" value={today} />
+        <StatCard label="Best hour (UTC)" value={best ? String(bestHour).padStart(2, '0') + ':00' : '—'} />
+        {status && <StatCard label="Status" value={status} />}
+      </div>}
+      <section className={chartOnly ? undefined : 'gcard dash-panel-body'}>
+        <h4>Clicks today by hour (UTC)</h4>
+        <HourlyChart data={data.clicksTodayByHour} />
+      </section>
+      {!chartOnly && data.recentVisits.length > 0 && (
+        <section className="gcard dash-panel-body">
+          <h4>Recent visits</h4>
+          <ul className="visit-list">{data.recentVisits.map((visit, index) =>
+            <li key={visit.visitedAt + index}>
+              <time dateTime={visit.visitedAt}>{new Date(visit.visitedAt).toLocaleString()}</time>
+              <span>{visit.device}</span><span>{visit.referrer || 'Direct'}</span>
+            </li>
+          )}</ul>
+        </section>
       )}
     </div>
   );

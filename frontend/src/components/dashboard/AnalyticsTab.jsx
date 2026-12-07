@@ -1,41 +1,35 @@
-import { useEffect, useState } from 'react';
-import { C } from '../../constants/theme';
+
+import { useState } from 'react';
 import { AnalyticsPanel } from '../AnalyticsPanel';
+import { StatCard } from './StatCard';
+import { describeLink } from '../../lib/lifetime';
 
-/** Pick any loaded link and see its analytics (no silent "first 10 only" cut-off). */
 export function AnalyticsTab({ links }) {
-  const { items, totalItems, hasMore, loadMore, loadingMore, loading } = links;
+  const { items, summary, error, reload, totalItems, hasMore, loadMore, loadingMore, loading } = links;
   const [selected, setSelected] = useState('');
-
-  useEffect(() => {
-    if (!selected && items.length) setSelected(items[0].code);
-    if (selected && items.length && !items.some(i => i.code === selected)) setSelected(items[0].code);
-  }, [items, selected]);
-
-  if (loading) return <p style={{ fontFamily: C.mono, fontSize: 13, color: C.muted }}>Loading…</p>;
-  if (!items.length) {
-    return <p style={{ fontFamily: C.mono, fontSize: 13, color: C.muted }}>Create a link to see its analytics here.</p>;
-  }
-
+  const entry = items.find(item => item.code === selected);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, animation: 'fadeUp .3s both' }}>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <label className="field-label" htmlFor="analytics-link" style={{ margin: 0 }}>Link</label>
-        <select id="analytics-link" className="inp" style={{ maxWidth: 360 }} value={selected} onChange={e => setSelected(e.target.value)}>
-          {items.map(l => <option key={l.code} value={l.code}>/{l.code} — {l.originalUrl}</option>)}
+    <>
+      <div className="dash-heading">
+        <h2>Analytics</h2>
+        <select className="inp" aria-label="Select a link for analytics" style={{ maxWidth: 270 }} disabled={loading}
+          value={entry?.code || ''} onChange={event => setSelected(event.target.value)}>
+          <option value="">All links</option>
+          {items.map(item => <option key={item.code} value={item.code}>/{item.code}</option>)}
         </select>
-        {hasMore && (
-          <button className="btn-g btn-sm" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? 'Loading…' : `Load more links (${items.length} of ${totalItems})`}
-          </button>
-        )}
       </div>
-      {selected && (
-        <div className="gcard" style={{ padding: '18px 20px' }}>
-          <div style={{ fontFamily: C.mono, fontSize: 13, color: C.accent, fontWeight: 600 }}>/{selected}</div>
-          <AnalyticsPanel key={selected} code={selected} />
-        </div>
+      {error && <div className="empty-state gcard" role="alert">{error}<button className="btn-g" onClick={reload}>Retry</button></div>}
+      {hasMore && <button className="btn-g" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load more links (' + items.length + ' of ' + totalItems + ')'}</button>}
+      {entry ? <AnalyticsPanel code={entry.code} status={describeLink(entry, Date.now()).label} /> : (
+        <>
+          <div className="stat-grid">
+            <StatCard label="Total clicks" value={summary?.totalClicks} loading={loading} />
+            <StatCard label="Total links" value={summary?.totalLinks} loading={loading} />
+            <StatCard label="Active links" value={summary?.activeLinks} loading={loading} />
+          </div>
+          {!loading && <div className="gcard empty-state"><h3>Clicks over time</h3><p>{items.length ? 'Choose a link to see its hourly clicks and recent visits.' : 'Create a link to see its analytics here.'}</p></div>}
+        </>
       )}
-    </div>
+    </>
   );
 }

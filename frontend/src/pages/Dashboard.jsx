@@ -1,6 +1,6 @@
+
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { C } from '../constants/theme';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLinks } from '../hooks/useLinks';
 import { useBackendStatus, wakeBackend } from '../hooks/useBackendStatus';
@@ -9,77 +9,80 @@ import { Sidebar, TABS } from '../components/dashboard/Sidebar';
 import { CreateLinkPanel } from '../components/dashboard/CreateLinkPanel';
 import { LinksTab } from '../components/dashboard/LinksTab';
 import { AnalyticsTab } from '../components/dashboard/AnalyticsTab';
+import { OverviewTab } from '../components/dashboard/OverviewTab';
 import { SettingsTab } from '../components/dashboard/SettingsTab';
 
-// QR tooling (qr-code-styling, jsQR, JSZip) loads only when the tab is opened.
-const QrToolsTab = lazy(() => import('../components/dashboard/QrToolsTab').then(m => ({ default: m.QrToolsTab })));
-
-function AmbientBg() {
-  return (
-    <div aria-hidden="true" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', width: 600, height: 600, borderRadius: '50%', top: -200, left: -100, background: 'radial-gradient(circle, rgba(108,99,255,0.1) 0%, transparent 70%)', animation: 'floatA 20s ease-in-out infinite' }} />
-      <div style={{ position: 'absolute', width: 400, height: 400, borderRadius: '50%', bottom: 0, right: -100, background: 'radial-gradient(circle, rgba(255,99,184,0.07) 0%, transparent 70%)', animation: 'floatB 25s ease-in-out infinite' }} />
-      <div style={{ position: 'absolute', inset: 0, opacity: 0.15, backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.15) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
-    </div>
-  );
-}
+const QrToolsTab = lazy(() => import('../components/dashboard/QrToolsTab').then(module => ({ default: module.QrToolsTab })));
 
 export function DashboardPage({ toast }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('links');
+  const [params, setParams] = useSearchParams();
+  const activeTab = TABS.find(tab => tab.id === params.get('tab')) || TABS[0];
   const [showCreate, setShowCreate] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1024);
   const [menuOpen, setMenuOpen] = useState(false);
-  const links = useLinks();
+  const collection = useLinks();
+  const listing = useLinks({ urlFilters: true, enabled: activeTab.id === 'links' });
   const backend = useBackendStatus();
-  const { reload } = links;
+  const reload = useCallback(() => {
+    collection.reload();
+    if (activeTab.id === 'links') listing.reload();
+  }, [collection.reload, listing.reload, activeTab.id]);
 
-  // Wake the Render backend; reload once a cold start finishes so the list isn't stuck on an error.
   useEffect(() => { wakeBackend(); }, []);
   useEffect(() => {
     if (backend.status === 'up' && backend.wasCold) reload();
   }, [backend.status, backend.wasCold, reload]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = event => { if (event.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [menuOpen]);
 
-  const handleLogout = useCallback(async () => {
-    await logout();
-    navigate('/');
-  }, [logout, navigate]);
+  async function handleLogout() {
+    try { await logout(); navigate('/'); }
+    catch (err) { toast(err.message || 'Could not log out.', 'error'); }
+  }
 
-  const title = TABS.find(t => t.id === activeTab)?.label;
+  function selectTab(id) {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (id === 'overview') next.delete('tab');
+      else next.set('tab', id);
+      return next;
+    });
+  }
+
+  const create = () => setShowCreate(true);
 
   return (
-    <div className="dash">
-      <AmbientBg />
-      <Sidebar activeTab={activeTab} onSelect={setActiveTab} open={menuOpen} onClose={() => setMenuOpen(false)}
+    <div className={'dash' + (collapsed ? ' collapsed' : '')}>
+      <Sidebar activeTab={activeTab.id} onSelect={selectTab} open={menuOpen} onClose={() => setMenuOpen(false)} onCreate={create}
         user={user} onLogout={handleLogout} />
-
       <div className="dash-main">
         <header className="dash-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <button className="bico dash-menu-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>☰</button>
-            <h1 style={{ fontFamily: C.display, fontWeight: 800, fontSize: 18, color: C.text, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>{title}</h1>
+          <div>
+            <button className="bico" onClick={() => {
+              if (matchMedia('(max-width: 768px)').matches) setMenuOpen(value => !value);
+              else setCollapsed(value => !value);
+            }} aria-label="Toggle dashboard sidebar">☰</button>
+            <h1>{activeTab.label}</h1>
           </div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <BackendStatusPill />
-            {activeTab === 'links' && (
-              <button className="btn-p btn-sm" onClick={() => setShowCreate(true)}>+ New link</button>
-            )}
-          </div>
+          <BackendStatusPill />
         </header>
-
         <main className="dash-content">
           {!showCreate && <BackendStatusBanner />}
-          {activeTab === 'links' && <LinksTab links={links} toast={toast} onCreate={() => setShowCreate(true)} />}
-          {activeTab === 'analytics' && <AnalyticsTab links={links} />}
-          {activeTab === 'qr' && (
-            <Suspense fallback={<p style={{ fontFamily: C.mono, fontSize: 13, color: C.muted }}>Loading…</p>}>
-              <QrToolsTab />
-            </Suspense>
-          )}
-          {activeTab === 'settings' && <SettingsTab user={user} />}
+          <div className="dash-view enter" key={activeTab.id}>
+            {activeTab.id === 'overview' && <OverviewTab links={collection} user={user} onCreate={create} onViewAll={() => selectTab('links')} toast={toast} />}
+            {activeTab.id === 'links' && <LinksTab links={listing} toast={toast} onCreate={create} onChanged={reload} />}
+            {activeTab.id === 'analytics' && <AnalyticsTab links={collection} />}
+            {activeTab.id === 'qr' && <Suspense fallback={<div className="skeleton" aria-label="Loading QR codes" />}><QrToolsTab links={collection} toast={toast} /></Suspense>}
+            {activeTab.id === 'settings' && <SettingsTab user={user} onLogout={handleLogout} toast={toast} />}
+          </div>
         </main>
       </div>
-
       {showCreate && <CreateLinkPanel toast={toast} onCreated={reload} onClose={() => setShowCreate(false)} />}
     </div>
   );

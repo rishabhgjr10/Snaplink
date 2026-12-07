@@ -1,33 +1,46 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
-/**
- * Accessible modal: role="dialog", labelled by its title, closes on Escape and
- * on a click outside, moves focus inside on open and returns it on close.
- *
- * Rendered into document.body: inside a card with backdrop-filter, transform or
- * overflow:hidden (like .gcard), position:fixed would be trapped and clipped by the card.
- */
-export function Modal({ title, onClose, children }) {
-  const titleId = useId();
-  const dialogRef = useRef(null);
+const focusable = 'input:not(:disabled), button:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], summary, [tabindex="0"]';
+
+export function useDialogFocus(dialogRef, onClose) {
+  const close = useRef(onClose);
+  close.current = onClose;
 
   useEffect(() => {
+    const dialog = dialogRef.current;
     const previous = document.activeElement;
-    const first = dialogRef.current?.querySelector('input, button, select, textarea, [href]');
-    first?.focus();
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    (dialog.querySelector('input:not(:disabled)') || dialog.querySelector(focusable))?.focus();
+    const onKey = event => {
+      const dialogs = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')];
+      if (dialogs.at(-1) !== dialog) return;
+      if (event.key === 'Escape') close.current();
+      if (event.key !== 'Tab') return;
+      const elements = [...dialog.querySelectorAll(focusable)].filter(element => element.getClientRects().length);
+      const first = elements[0];
+      const last = elements.at(-1);
+      if (!dialog.contains(document.activeElement) || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      if (previous instanceof HTMLElement) previous.focus();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-  }, [onClose]);
+  }, [dialogRef]);
+}
+
+export function Modal({ title, onClose, children, wide = false, side = false }) {
+  const titleId = useId();
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef, onClose);
 
   return createPortal(
-    <div className="modal-scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialogRef}>
-        <h2 id={titleId}>{title}</h2>
+    <div className={'modal-scrim' + (side ? ' modal-side-scrim' : '')} onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <div className={'modal' + (wide ? ' modal-wide' : '') + (side ? ' modal-side' : '')} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialogRef}>
+        <div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="bico" onClick={onClose} aria-label="Close">✕</button></div>
         {children}
       </div>
     </div>,
@@ -35,7 +48,6 @@ export function Modal({ title, onClose, children }) {
   );
 }
 
-/** Confirmation dialog replacing window.confirm(). */
 export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', danger = false, busy = false, onConfirm, onCancel }) {
   return (
     <Modal title={title} onClose={onCancel}>

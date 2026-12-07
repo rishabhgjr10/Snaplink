@@ -170,7 +170,7 @@ export function SignupPage({ toast }) {
           onMouseEnter={e => {
             if (isFormValid && !loading) {
               e.currentTarget.style.opacity = '.88';
-              e.currentTarget.style.boxShadow = '0 0 20px rgba(108,99,255,0.35)';
+              e.currentTarget.style.boxShadow = 'none';
             }
           }}
           onMouseLeave={e => {

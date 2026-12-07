@@ -1,97 +1,71 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { C } from '../constants/theme';
 import { Logo } from '../components/Logo';
+import { Modal } from '../components/Modal';
+import { Ic } from '../constants/icons';
 import { useAuth } from '../context/AuthContext';
 
+export const GITHUB_URL = 'https://github.com/rishabhgjr10/Snaplink';
 const PORTFOLIO_URL = 'https://rishabhgjr.vercel.app/';
+const sections = [['Features', 'features'], ['How it works', 'how-it-works'], ['Developers', 'developers']];
 
-export function NavBar({ toast }) {
+function SectionLinks({ onClick }) {
+  return sections.map(([label, id]) => <a key={id} href={'/#' + id} onClick={onClick}>{label}</a>);
+}
+
+export function NavBar() {
   const { user, isAuthLoading, logout } = useAuth();
   const navigate = useNavigate();
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 40);
-    window.addEventListener('scroll', fn);
-    return () => window.removeEventListener('scroll', fn);
-  }, []);
-
+  const [open, setOpen] = useState(false);
   async function handleLogout() {
     await logout();
     navigate('/');
   }
 
   return (
-    <nav className="nav-wrap" style={{
-      position: 'fixed', top: 0, left: 0, right: 0, zIndex: 200,
-      height: 66, display: 'flex', alignItems: 'center', padding: '0 32px',
-      justifyContent: 'space-between', transition: 'background .35s, border-color .35s',
-      ...(scrolled ? {
-        background: 'rgba(7,6,15,0.85)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
-        borderBottom: '1px solid rgba(255,255,255,0.07)',
-      } : {}),
-    }}>
-      {/* ── Brand: SnapLink by bauna.xyz ── */}
-      <Link to={user ? '/dashboard' : '/'} style={{ textDecoration: 'none' }}>
-        <Logo size="sm" withBadge />
-      </Link>
-
-      {/* ── Auth Actions (Features/Analytics/Pricing removed) ── */}
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', minHeight: 34 }}>
-        {user ? (
-          <>
-            {user.email && (
-              <span
-                className="nav-user-email"
-                style={{
-                  fontFamily: C.mono, fontSize: 12, color: C.muted,
-                  maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  display: 'inline-block',
-                }}
-                title={user.email}
-              >
-                {user.email}
-              </span>
-            )}
-            <Link to="/dashboard" className="btn-p btn-sm" style={{ textDecoration: 'none', padding: '7px 16px' }}>
-              Dashboard →
-            </Link>
-            <button onClick={handleLogout} className="btn-g btn-sm" style={{ padding: '7px 14px' }}>
-              Logout
-            </button>
-          </>
-        ) : (
-          !isAuthLoading && (
-            <>
-              <Link to="/login" className="btn-g btn-sm">Sign in</Link>
-              <Link to="/signup" className="btn-p btn-sm">Get started free →</Link>
-            </>
-          )
-        )}
-      </div>
-    </nav>
+    <header className="site-header">
+      <nav className="site-nav container" aria-label="Main navigation">
+        <Link to="/" aria-label="SnapLink home"><Logo size="sm" withBadge /></Link>
+        <div className="site-nav-links"><SectionLinks /></div>
+        <div className="site-nav-actions">
+          <a className="bico" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="SnapLink on GitHub">{Ic.github}</a>
+          {!isAuthLoading && <Link className={user ? 'btn-p' : 'btn-g'} to={user ? '/dashboard' : '/login'}>{user ? 'Dashboard' : 'Sign in'}</Link>}
+          {user && <details className="account-menu">
+            <summary className="avatar" aria-label="Account menu">{(user.displayName || user.email || 'S')[0].toUpperCase()}</summary>
+            <div className="gcard account-dropdown">
+              <strong>{user.displayName || 'Your account'}</strong>
+              <span className="mono truncate">{user.email}</span>
+              <Link to="/dashboard">Dashboard</Link>
+              <Link to="/dashboard?tab=settings">Settings</Link>
+              <button className="text-action" onClick={handleLogout}>Log out</button>
+            </div>
+          </details>}
+        </div>
+        <button className="bico site-menu-toggle" aria-label="Open navigation" aria-expanded={open} onClick={() => setOpen(true)}>☰</button>
+      </nav>
+      {open && <Modal title="Navigation" onClose={() => setOpen(false)} side>
+        <nav className="mobile-nav" aria-label="Mobile navigation">
+          <SectionLinks onClick={() => setOpen(false)} />
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub ↗</a>
+          <Link className="btn-p" to={user ? '/dashboard' : '/login'} onClick={() => setOpen(false)}>{user ? 'Dashboard' : 'Sign in'}</Link>
+          {user && <button className="btn-g" onClick={() => { setOpen(false); handleLogout(); }}>Log out</button>}
+        </nav>
+      </Modal>}
+    </header>
   );
 }
 
 export function Footer() {
   return (
-    <footer style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '36px 32px', background: 'rgba(7,6,15,0.95)' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Logo size="sm" />
-        <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'center' }}>
-          {[['Privacy Policy', '/privacy'], ['Terms', '/terms'], ['Report abuse', '/report'], ['Portfolio ↗', PORTFOLIO_URL], ['GitHub ↗', 'https://github.com/rishabhgjr10/Snaplink']].map(([label, href]) => (
-            <a key={label} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer"
-              style={{ fontFamily: C.mono, fontSize: 12, color: C.muted, textDecoration: 'none', transition: 'color .15s' }}
-              onMouseEnter={e => e.currentTarget.style.color = C.text}
-              onMouseLeave={e => e.currentTarget.style.color = C.muted}>{label}</a>
-          ))}
-        </div>
-        <p style={{ fontFamily: C.mono, fontSize: 11, color: C.muted2, margin: 0 }}>
-          © {new Date().getFullYear()} SnapLink by bauna.xyz · All rights reserved.
-        </p>
+    <footer className="site-footer">
+      <div className="container footer-inner">
+        <Link to="/" aria-label="SnapLink home"><Logo size="sm" /></Link>
+        <nav aria-label="Footer navigation">
+          <Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms</Link><Link to="/report">Report abuse</Link>
+          <a href={PORTFOLIO_URL} target="_blank" rel="noreferrer">Portfolio ↗</a>
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub ↗</a>
+        </nav>
+        <p className="mono">© {new Date().getFullYear()} SnapLink by bauna.xyz</p>
       </div>
     </footer>
   );

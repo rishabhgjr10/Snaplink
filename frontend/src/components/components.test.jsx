@@ -104,6 +104,6 @@ describe('LinkRow', () => {
     for (const name of ['Copy /abc1234', 'Edit /abc1234', 'Show analytics for /abc1234']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    expect(screen.getByRole('link').getAttribute('href')).toBe('https://bauna.xyz/abc1234');
+    expect(screen.getByRole('link', { name: '/abc1234' }).getAttribute('href')).toBe('https://bauna.xyz/abc1234');
   });
 });

@@ -62,7 +62,7 @@ export function ExpiryPicker({ value, onChange, anonymous = false, variant = 'ch
               style={{
                 fontFamily: C.mono, fontSize: 12, padding: '6px 12px', borderRadius: 9999, cursor: 'pointer',
                 border: `1px solid ${selected ? C.accent : 'rgba(255,255,255,0.12)'}`,
-                background: selected ? 'rgba(108,99,255,0.18)' : 'rgba(255,255,255,0.04)',
+                background: selected ? 'rgba(16,185,129,0.18)' : 'rgba(255,255,255,0.04)',
                 color: selected ? C.text : C.muted, transition: 'all .15s',
               }}
             >
